@@ -1,0 +1,66 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Job {
+  id          String   @id @default(uuid())
+  externalId  String?
+  title       String
+  company     String
+  location    String?
+  description String?
+  applyUrl    String   @unique
+  source      String
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  match        JobMatch?
+  feedback     JobFeedback[]
+  notifications Notification[]
+
+  @@unique([source, externalId])
+}
+
+model JobMatch {
+  id          String   @id @default(uuid())
+  jobId       String   @unique
+  score       Int
+  explanation String?
+  matchedAt   DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model JobFeedback {
+  id        String   @id @default(uuid())
+  jobId     String
+  feedback  String
+  createdAt DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  jobId     String
+  email     String
+  status    String   @default("PENDING")
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model UserPreference {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
