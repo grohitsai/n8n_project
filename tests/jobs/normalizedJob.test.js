@@ -37,7 +37,41 @@ describe("normalizeJob", () => {
       applyUrl: "https://example.com/jobs/42",
       source: "remotive",
       publishedAt: "2026-12-17T08:53:56.000Z",
+      sourceUrl: null,
+      employmentTypes: [],
+      experienceLevel: null,
+      salaryMin: null,
+      salaryMax: null,
+      salaryCurrency: null,
+      salaryPeriod: null,
+      tags: [],
+      remote: null,
     });
+  });
+
+  it("normalizes source attribution metadata and deduplicates text lists", () => {
+    const job = normalizeJob({
+      ...baseJob,
+      sourceUrl: " https://source.example/jobs/42 ",
+      employmentTypes: [" Full-Time ", "Full-Time", "Contract", "   "],
+      experienceLevel: " Senior ",
+      salaryMin: "160000",
+      salaryMax: 180000,
+      salaryCurrency: " USD ",
+      salaryPeriod: "yearly",
+      tags: ["Node.js", " Node.js ", "Remote"],
+      remote: true,
+    });
+
+    assert.equal(job.sourceUrl, "https://source.example/jobs/42");
+    assert.deepEqual(job.employmentTypes, ["Full-Time", "Contract"]);
+    assert.equal(job.experienceLevel, "Senior");
+    assert.equal(job.salaryMin, 160000);
+    assert.equal(job.salaryMax, 180000);
+    assert.equal(job.salaryCurrency, "USD");
+    assert.equal(job.salaryPeriod, "yearly");
+    assert.deepEqual(job.tags, ["Node.js", "Remote"]);
+    assert.equal(job.remote, true);
   });
 
   it("normalizes blank optional fields to null", () => {
@@ -72,10 +106,28 @@ describe("normalizeJob", () => {
       "applyUrl",
       "source",
       "publishedAt",
+      "sourceUrl",
+      "employmentTypes",
+      "experienceLevel",
+      "salaryMin",
+      "salaryMax",
+      "salaryCurrency",
+      "salaryPeriod",
+      "tags",
+      "remote",
     ]);
     assert.equal(result.data.location, null);
     assert.equal(result.data.description, null);
     assert.equal(result.data.publishedAt, null);
+    assert.equal(result.data.sourceUrl, null);
+    assert.deepEqual(result.data.employmentTypes, []);
+    assert.equal(result.data.experienceLevel, null);
+    assert.equal(result.data.salaryMin, null);
+    assert.equal(result.data.salaryMax, null);
+    assert.equal(result.data.salaryCurrency, null);
+    assert.equal(result.data.salaryPeriod, null);
+    assert.deepEqual(result.data.tags, []);
+    assert.equal(result.data.remote, null);
   });
 
   it("allows a missing externalId so applyUrl can be used as fallback", () => {
@@ -120,6 +172,27 @@ describe("normalizeJob", () => {
       normalizedJobSchema.safeParse({
         ...baseJob,
         publishedAt: "not-a-date",
+      }).success,
+      false,
+    );
+    assert.equal(
+      normalizedJobSchema.safeParse({
+        ...baseJob,
+        sourceUrl: "not-a-url",
+      }).success,
+      false,
+    );
+    assert.equal(
+      normalizedJobSchema.safeParse({
+        ...baseJob,
+        salaryMin: -1,
+      }).success,
+      false,
+    );
+    assert.equal(
+      normalizedJobSchema.safeParse({
+        ...baseJob,
+        remote: "yes",
       }).success,
       false,
     );

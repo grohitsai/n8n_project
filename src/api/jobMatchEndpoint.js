@@ -18,6 +18,7 @@ export const jobMatchRequestSchema = matchingResultSchema
 
 export function createJobMatchHandler({
   matchService = defaultJobMatchPersistenceService,
+  logger = console,
 } = {}) {
   if (!matchService || typeof matchService.saveMatch !== "function") {
     throw new TypeError("A match service with saveMatch() is required.");
@@ -69,7 +70,13 @@ export function createJobMatchHandler({
         jobId: idValidation.data,
         match: result.match,
       });
-    } catch {
+    } catch (error) {
+      if (typeof logger?.error === "function") {
+        logger.error("Unable to save job match.", {
+          jobId: idValidation.data,
+          error,
+        });
+      }
       res.status(500).json(
         createErrorResponse("INTERNAL_ERROR", "Unable to save job match."),
       );

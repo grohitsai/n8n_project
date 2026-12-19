@@ -119,7 +119,11 @@ export type JobFeedbackScalarFieldEnum = (typeof JobFeedbackScalarFieldEnum)[key
 export const NotificationScalarFieldEnum = {
   id: 'id',
   jobId: 'jobId',
+  jobIds: 'jobIds',
+  type: 'type',
+  channel: 'channel',
   email: 'email',
+  subject: 'subject',
   status: 'status',
   sentAt: 'sentAt',
   createdAt: 'createdAt'

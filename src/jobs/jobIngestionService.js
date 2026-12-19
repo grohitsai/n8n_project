@@ -20,6 +20,7 @@ export function createJobIngestionService({
   repository,
   collectJobs = collectJobsFromSources,
   matchingPipeline,
+  processableJobLimit,
 } = {}) {
   return Object.freeze({
     async ingest(options = {}) {
@@ -32,7 +33,10 @@ export function createJobIngestionService({
         ? collectionResult.errors
         : [];
 
-      const persistence = await saveCollectedJobs(jobs, { repository });
+      const persistence = await saveCollectedJobs(jobs, {
+        repository,
+        processableJobLimit,
+      });
       const result = {
         collection: {
           collected: jobs.length,

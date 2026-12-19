@@ -53,13 +53,17 @@ model JobFeedback {
 
 model Notification {
   id        String   @id @default(uuid())
-  jobId     String
+  jobId     String?
+  jobIds    String[] @default([])
+  type      String   @default("JOB_DIGEST")
+  channel   String   @default("EMAIL")
   email     String
+  subject   String?
   status    String   @default("PENDING")
   sentAt    DateTime?
   createdAt DateTime @default(now())
 
-  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job Job? @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
 
 model UserPreference {

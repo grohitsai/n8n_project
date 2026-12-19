@@ -3,6 +3,7 @@ import { createJobCollectionHandler } from "./api/jobCollectionEndpoint.js";
 import { createJobDiscoveryHandler } from "./api/jobDiscoveryEndpoint.js";
 import { createJobMatchHandler } from "./api/jobMatchEndpoint.js";
 import { createRequireN8nApiKey } from "./api/n8nAuth.js";
+import { createNotificationHandler } from "./api/notificationEndpoint.js";
 import { createProfileHandler } from "./api/profileEndpoint.js";
 
 function handleExpressError(error, req, res, next) {
@@ -52,7 +53,9 @@ export function createApp({
   runCollection,
   loadProfile,
   matchService,
+  notificationService,
   getApiKey,
+  logger,
 } = {}) {
   const app = express();
 
@@ -70,12 +73,14 @@ export function createApp({
   const handleJobDiscovery = createJobDiscoveryHandler({ runDiscovery });
   const handleJobCollection = createJobCollectionHandler({ runCollection });
   const handleProfile = createProfileHandler({ loadProfile });
-  const handleJobMatch = createJobMatchHandler({ matchService });
+  const handleJobMatch = createJobMatchHandler({ matchService, logger });
+  const handleNotification = createNotificationHandler({ notificationService });
 
   app.post("/api/jobs/discover", requireN8nApiKey, handleJobDiscovery);
   app.post("/api/jobs/collect", requireN8nApiKey, handleJobCollection);
   app.get("/api/profile", requireN8nApiKey, handleProfile);
   app.post("/api/jobs/:id/match", requireN8nApiKey, handleJobMatch);
+  app.post("/api/notifications", requireN8nApiKey, handleNotification);
 
   app.use((req, res) => {
     res.status(404).json({

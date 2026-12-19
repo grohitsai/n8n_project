@@ -46,12 +46,38 @@ Validation errors may also include an `errors` array:
 Common status codes:
 
 - `200` — Request completed and a summary is returned (partial pipeline failures are reported with `success: false`).
+- `201` — Notification record created.
 - `400` — Invalid request body, malformed JSON, or invalid job ID.
 - `401` — Missing or invalid Bearer token.
 - `404` — Job not found.
 - `409` — A discovery run is already in progress.
 - `503` — `N8N_API_KEY` is not configured on the server.
 - `500` — Unexpected server error; details are not exposed.
+
+## Integrated job sources
+
+All four sources are public, keyless JSON APIs registered in this order. Collection
+runs bound request volume with timeouts and per-source pagination caps. A failure
+in one source is reported in `errors` and does not prevent the other sources from
+returning jobs.
+
+| Order | Source ID | Endpoint | Request / pagination limits | Notes and limitations |
+| --- | --- | --- | --- | --- |
+| 1 | `remotive` | `GET https://remotive.com/api/remote-jobs` | Single request; no pagination | Public terms require crediting Remotive and linking to its job URL. Requests should stay infrequent (about 4 per day maximum). |
+| 2 | `jobicy` | `GET https://jobicy.com/api/jobs` | Cursor pagination (`nextCursor` → `cursor`), capped at 2 pages of up to 100 jobs per run | Covers jobs published in the last 7 days with a 3-hour delay. Cursors are opaque and expire after 24 hours. Rate limit is 30 requests/second per IP; cache responses and start new traversals no more than once per hour. Credit Jobicy and link to its listing URL. |
+| 3 | `remoteok` | `GET https://remoteok.com/api` | Single request; fixed feed of the newest ~100 jobs, no pagination | The first array element is API/legal metadata and is always skipped. Credit Remote OK and link back to the Remote OK job URL; do not use the Remote OK logo. |
+| 4 | `arbeitnow` | `GET https://www.arbeitnow.com/api/job-board-api` | Page pagination (`?page=N`), capped at 2 pages of up to 300 jobs per run | Europe/Germany-focused feed; no salary field; `remote` is a boolean. Response headers advertise a rate limit of 50 (window not documented). Credit Arbeitnow and link back to its listing URL. |
+
+Normalized jobs use the same keys for every source: the core fields
+`externalId`, `title`, `company`, `location`, `description`, `applyUrl`,
+`source`, and `publishedAt`, plus optional metadata `sourceUrl`,
+`employmentTypes`, `experienceLevel`, `salaryMin`, `salaryMax`,
+`salaryCurrency`, `salaryPeriod`, `tags`, and `remote`. Original application
+URLs (`applyUrl`, including Remote OK's `apply_url` when available with fallback
+to its original `url`) and source links (`sourceUrl`) are preserved; application
+links are never fabricated. Existing database schema is unchanged, so only the
+core fields are stored in PostgreSQL; extra normalized metadata is available
+during collection/normalization and is not persisted.
 
 ## GET /api/health
 
@@ -68,8 +94,17 @@ Response `200`:
 
 ## POST /api/jobs/collect
 
-Collects jobs from registered sources, validates/normalizes them, and persists new
-jobs with duplicate detection. Does **not** call Groq or perform AI matching.
+Collects jobs from all four registered sources (`remotive`, `jobicy`, `remoteok`,
+`arbeitnow`), validates/normalizes them, and persists new jobs with duplicate
+detection. Also returns jobs that still need AI matching: newly inserted jobs plus
+previously stored jobs that do not yet have a `JobMatch`. Jobs that already have a
+match are excluded. Does **not** call Groq or perform AI matching; n8n is
+responsible for processing `processableJobs`.
+
+Partial source failures are isolated: jobs from healthy sources are still
+normalized, persisted, and returned, while failed sources appear in `errors` with
+their `source` ID. No source requires an API key, no HTML scraping is used, and
+experienced-role support is unchanged.
 
 Request body is optional and must be an empty JSON object `{}` if provided.
 
@@ -111,13 +146,57 @@ Response `200`:
       "updatedAt": "2026-12-19T00:00:00.000Z"
     }
   ],
+  "processableJobs": [
+    {
+      "id": "3f1c2a9e-7b4d-4c1a-9e2f-1234567890ab",
+      "externalId": "2091220",
+      "title": "Backend Engineer",
+      "company": "Example Co",
+      "location": "Remote",
+      "description": "Build Node.js APIs.",
+      "applyUrl": "https://example.com/jobs/2091220",
+      "source": "remotive",
+      "publishedAt": "2026-12-17T08:53:56.000Z",
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "updatedAt": "2026-12-19T00:00:00.000Z"
+    },
+    {
+      "id": "8c1f7c9e-2a10-4a43-8dd4-1234567890ab",
+      "externalId": "2090999",
+      "title": "Platform Engineer",
+      "company": "Example Co",
+      "location": "Remote",
+      "description": "Build developer platforms.",
+      "applyUrl": "https://example.com/jobs/2090999",
+      "source": "remotive",
+      "publishedAt": "2026-12-16T08:53:56.000Z",
+      "createdAt": "2026-12-16T09:00:00.000Z",
+      "updatedAt": "2026-12-16T09:00:00.000Z"
+    }
+  ],
+  "totalProcessable": 2,
   "errors": []
 }
 ```
 
+Response fields for matching:
+
+- `insertedJobs` — jobs inserted during this run (retained for backward compatibility).
+- `processableJobs` — persisted job records that still need a `JobMatch`, including
+  newly inserted jobs and previously stored unmatched jobs. This is the list n8n
+  should use for AI matching. Jobs with an existing `JobMatch` are not included.
+- `totalProcessable` — number of jobs returned in `processableJobs`.
+
+`processableJobs` is capped at 100 jobs per response by default. Newly inserted
+jobs are included first, followed by the oldest previously unmatched jobs. Existing
+jobs and existing `JobMatch` records are never overwritten by this endpoint.
+
 Partial failures still return `200` with `success: false`, `collection.success: false`
 when a source failed, and staged entries in `errors` (`collection` or `persistence`).
-Any newly inserted jobs are still returned in `insertedJobs`.
+Any newly inserted jobs are still returned in `insertedJobs`, and processable jobs
+are still returned when available. If loading previously unmatched jobs fails, the
+newly inserted jobs remain available and a `PROCESSABLE_JOBS_LOOKUP_ERROR` entry is
+reported with `success: false`.
 
 ## GET /api/profile
 
@@ -212,10 +291,87 @@ Response `200`:
 
 Errors:
 
-- `400 INVALID_JOB_ID` — job ID is not a valid UUID
-- `400 INVALID_REQUEST` — invalid match payload
-- `404 JOB_NOT_FOUND` — no job exists with that ID
-- `500 INTERNAL_ERROR` — unexpected persistence failure
+- `400 INVALID_JOB_ID` - job ID is not a valid UUID
+- `400 INVALID_REQUEST` - invalid match payload
+- `404 JOB_NOT_FOUND` - no job exists with that ID
+- `500 INTERNAL_ERROR` - unexpected persistence failure
+
+Transient database connection failures (for example, `P1001`/`P1017`, driver
+connection-closed errors, socket resets, or brief administrator shutdowns) and
+upsert races are retried up to three times before returning `500`. The underlying
+persistence exception is logged server-side with the job ID, but error details
+are never included in the HTTP response.
+
+## POST /api/notifications
+
+Records a successfully sent job recommendation digest. The endpoint only persists
+the notification metadata; it does **not** send email or call Gmail. Email delivery
+is handled by n8n.
+
+Request body:
+
+```json
+{
+  "type": "JOB_DIGEST",
+  "channel": "EMAIL",
+  "email": "candidate@example.com",
+  "subject": "Your daily job recommendations",
+  "status": "SENT",
+  "sentAt": "2026-12-20T09:30:00.000Z",
+  "jobIds": [
+    "3f1c2a9e-7b4d-4c1a-9e2f-1234567890ab",
+    "8c1f7c9e-2a10-4a43-8dd4-1234567890ab"
+  ]
+}
+```
+
+Field rules:
+
+- `type`: non-empty string, maximum 100 characters; defaults to `JOB_DIGEST`
+- `channel`: non-empty string, maximum 50 characters; defaults to `EMAIL`
+- `email`: valid recipient email address; required
+- `subject`: non-empty string, maximum 500 characters; required
+- `status`: must be `SENT`; defaults to `SENT`
+- `sentAt`: ISO 8601 date-time with timezone offset; required
+- `jobIds`: non-empty array of up to 100 unique job UUIDs; required
+- Unknown fields are rejected
+
+Example:
+
+```http
+POST /api/notifications
+Authorization: Bearer <N8N_API_KEY>
+Content-Type: application/json
+```
+
+Response `201`:
+
+```json
+{
+  "success": true,
+  "notification": {
+    "id": "4d65f8a1-4c3c-4c62-9e23-1234567890ab",
+    "jobId": null,
+    "jobIds": [
+      "3f1c2a9e-7b4d-4c1a-9e2f-1234567890ab",
+      "8c1f7c9e-2a10-4a43-8dd4-1234567890ab"
+    ],
+    "type": "JOB_DIGEST",
+    "channel": "EMAIL",
+    "email": "candidate@example.com",
+    "subject": "Your daily job recommendations",
+    "status": "SENT",
+    "sentAt": "2026-12-20T09:30:00.000Z",
+    "createdAt": "2026-12-20T09:31:00.000Z"
+  }
+}
+```
+
+Errors:
+
+- `400 INVALID_REQUEST` — invalid notification payload
+- `400 INVALID_JSON` — malformed JSON body
+- `500 INTERNAL_ERROR` — unexpected persistence failure; details are not exposed
 
 ## POST /api/jobs/discover
 

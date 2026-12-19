@@ -13,20 +13,97 @@ const nullableText = z.preprocess((value) => {
   return trimmed === "" ? null : trimmed;
 }, z.string().nullable());
 
+function isValidHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 const applyUrl = z
   .string()
   .trim()
-  .refine(
-    (value) => {
-      try {
-        const url = new URL(value);
-        return url.protocol === "http:" || url.protocol === "https:";
-      } catch {
-        return false;
+  .refine(isValidHttpUrl, { message: "applyUrl must be a valid http(s) URL" });
+
+const nullableHttpUrl = z.preprocess(
+  (value) => {
+    if (value === null || value === undefined) {
+      return null;
+    }
+    if (typeof value !== "string") {
+      return value;
+    }
+    const trimmed = value.trim();
+    return trimmed === "" ? null : trimmed;
+  },
+  z
+    .string()
+    .trim()
+    .refine(isValidHttpUrl, { message: "must be a valid http(s) URL" })
+    .nullable(),
+);
+
+const textList = z.preprocess(
+  (value) => {
+    if (value === null || value === undefined) {
+      return [];
+    }
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      return trimmed === "" ? [] : [trimmed];
+    }
+    if (!Array.isArray(value)) {
+      return value;
+    }
+
+    const normalized = [];
+    const seen = new Set();
+    for (const item of value) {
+      if (typeof item !== "string") {
+        normalized.push(item);
+        continue;
       }
-    },
-    { message: "applyUrl must be a valid http(s) URL" },
-  );
+      const trimmed = item.trim();
+      if (trimmed === "" || seen.has(trimmed)) {
+        continue;
+      }
+      seen.add(trimmed);
+      normalized.push(trimmed);
+    }
+    return normalized;
+  },
+  z.array(requiredText),
+);
+
+const nullableNumber = z.preprocess(
+  (value) => {
+    if (value === null || value === undefined) {
+      return null;
+    }
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed === "") {
+        return null;
+      }
+      const numeric = Number(trimmed);
+      return Number.isFinite(numeric) ? numeric : value;
+    }
+    return value;
+  },
+  z.number().finite().nonnegative().nullable(),
+);
+
+const nullableBoolean = z.preprocess(
+  (value) => {
+    if (value === null || value === undefined || value === "") {
+      return null;
+    }
+    return value;
+  },
+  z.boolean().nullable(),
+);
 
 function toIsoDateTime(value) {
   if (value === null || value === undefined) {
@@ -73,6 +150,15 @@ export const normalizedJobSchema = z
     applyUrl,
     source: requiredText,
     publishedAt,
+    sourceUrl: nullableHttpUrl,
+    employmentTypes: textList,
+    experienceLevel: nullableText,
+    salaryMin: nullableNumber,
+    salaryMax: nullableNumber,
+    salaryCurrency: nullableText,
+    salaryPeriod: nullableText,
+    tags: textList,
+    remote: nullableBoolean,
   })
   .strict();
 

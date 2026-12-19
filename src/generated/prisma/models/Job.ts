@@ -469,6 +469,11 @@ export type JobScalarRelationFilter = {
   isNot?: Prisma.JobWhereInput
 }
 
+export type JobNullableScalarRelationFilter = {
+  is?: Prisma.JobWhereInput | null
+  isNot?: Prisma.JobWhereInput | null
+}
+
 export type StringFieldUpdateOperationsInput = {
   set?: string
 }
@@ -519,10 +524,12 @@ export type JobCreateNestedOneWithoutNotificationsInput = {
   connect?: Prisma.JobWhereUniqueInput
 }
 
-export type JobUpdateOneRequiredWithoutNotificationsNestedInput = {
+export type JobUpdateOneWithoutNotificationsNestedInput = {
   create?: Prisma.XOR<Prisma.JobCreateWithoutNotificationsInput, Prisma.JobUncheckedCreateWithoutNotificationsInput>
   connectOrCreate?: Prisma.JobCreateOrConnectWithoutNotificationsInput
   upsert?: Prisma.JobUpsertWithoutNotificationsInput
+  disconnect?: Prisma.JobWhereInput | boolean
+  delete?: Prisma.JobWhereInput | boolean
   connect?: Prisma.JobWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.JobUpdateToOneWithWhereWithoutNotificationsInput, Prisma.JobUpdateWithoutNotificationsInput>, Prisma.JobUncheckedUpdateWithoutNotificationsInput>
 }

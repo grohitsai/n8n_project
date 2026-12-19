@@ -73,6 +73,12 @@ export function summarizeCollectionResult(result) {
       failed: toSafeCount(persistence.failed),
     },
     insertedJobs: asArray(persistence.insertedJobs),
+    processableJobs: Array.isArray(persistence.processableJobs)
+      ? persistence.processableJobs
+      : asArray(persistence.insertedJobs),
+    totalProcessable: Array.isArray(persistence.processableJobs)
+      ? persistence.processableJobs.length
+      : asArray(persistence.insertedJobs).length,
     errors,
   };
 }

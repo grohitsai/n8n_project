@@ -43,6 +43,15 @@ describe("remotiveSource", () => {
         applyUrl: "https://remotive.com/remote-jobs/example-2091220",
         source: "remotive",
         publishedAt: "2026-12-17T08:53:56.000Z",
+        sourceUrl: "https://remotive.com/remote-jobs/example-2091220",
+        employmentTypes: [],
+        experienceLevel: null,
+        salaryMin: null,
+        salaryMax: null,
+        salaryCurrency: null,
+        salaryPeriod: null,
+        tags: [],
+        remote: null,
       },
     ]);
   });
@@ -74,6 +83,30 @@ describe("remotiveSource", () => {
         assert.equal(error.code, "INVALID_JOB");
         assert.match(error.message, /index 1/);
         assert.match(error.message, /company/);
+        return true;
+      },
+    );
+  });
+
+  it("returns an empty array for empty results and reports HTTP errors", async () => {
+    const emptyJobs = await remotiveSource.collectJobs({
+      fetchImpl: async () => jsonResponse({ jobs: [] }),
+    });
+
+    assert.deepEqual(emptyJobs, []);
+
+    await assert.rejects(
+      remotiveSource.collectJobs({
+        fetchImpl: async () =>
+          new Response("unavailable", {
+            status: 503,
+            statusText: "Service Unavailable",
+          }),
+      }),
+      (error) => {
+        assert.ok(error instanceof JobCollectionError);
+        assert.equal(error.code, "HTTP_ERROR");
+        assert.equal(error.source, "remotive");
         return true;
       },
     );

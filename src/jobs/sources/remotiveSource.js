@@ -27,6 +27,7 @@ export function mapRemotiveJob(rawJob) {
     applyUrl: rawJob.url,
     source: REMOTIVE_SOURCE_NAME,
     publishedAt: rawJob.publication_date,
+    sourceUrl: rawJob.url,
   };
 }
 

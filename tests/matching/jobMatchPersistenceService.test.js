@@ -88,11 +88,11 @@ describe("jobMatchPersistenceService", () => {
     assert.deepEqual(result, { status: "job_not_found", jobId: JOB_ID });
   });
 
-  it("rethrows non-foreign-key persistence errors", async () => {
-    const dbError = Object.assign(new Error("connection lost"), {
-      code: "P1001",
+  it("rethrows non-retryable persistence errors without retrying", async () => {
+    const dbError = Object.assign(new Error("Invalid field value"), {
+      code: "P2022",
     });
-    const { jobRepository, matchRepository } = createMocks({
+    const { calls, jobRepository, matchRepository } = createMocks({
       upsertImpl: async () => {
         throw dbError;
       },
@@ -100,9 +100,107 @@ describe("jobMatchPersistenceService", () => {
     const service = createJobMatchPersistenceService({
       jobRepository,
       matchRepository,
+      upsertRetryDelayMs: 0,
     });
 
     await assert.rejects(service.saveMatch(JOB_ID, validMatch), dbError);
+    assert.equal(calls.upsertMatch.length, 1);
+  });
+
+  it("retries transient connection failures and stores the match", async () => {
+    let attempts = 0;
+    const connectionError = Object.assign(
+      new Error("Can't reach database server at localhost:5432"),
+      {
+        code: "P1001",
+        meta: {
+          driverAdapterError: {
+            cause: { kind: "DatabaseNotReachable" },
+          },
+        },
+      },
+    );
+    const { calls, jobRepository, matchRepository } = createMocks({
+      upsertImpl: async (jobId, match) => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw connectionError;
+        }
+        return { id: "match-1", jobId, ...match };
+      },
+    });
+    const sleeps = [];
+    const service = createJobMatchPersistenceService({
+      jobRepository,
+      matchRepository,
+      maxUpsertAttempts: 3,
+      upsertRetryDelayMs: 25,
+      sleep: async (delayMs) => {
+        sleeps.push(delayMs);
+      },
+    });
+
+    const result = await service.saveMatch(JOB_ID, validMatch);
+
+    assert.equal(result.status, "stored");
+    assert.equal(result.match.id, "match-1");
+    assert.equal(calls.upsertMatch.length, 2);
+    assert.deepEqual(sleeps, [25]);
+  });
+
+  it("retries an upsert race once and returns the updated match", async () => {
+    let attempts = 0;
+    const raceError = Object.assign(
+      new Error("Unique constraint failed on the fields: (`jobId`)"),
+      { code: "P2002" },
+    );
+    const { calls, jobRepository, matchRepository } = createMocks({
+      upsertImpl: async (jobId, match) => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw raceError;
+        }
+        return { id: "match-existing", jobId, ...match };
+      },
+    });
+    const service = createJobMatchPersistenceService({
+      jobRepository,
+      matchRepository,
+      maxUpsertAttempts: 2,
+      upsertRetryDelayMs: 0,
+    });
+
+    const result = await service.saveMatch(JOB_ID, validMatch);
+
+    assert.equal(result.status, "stored");
+    assert.equal(result.match.id, "match-existing");
+    assert.equal(calls.upsertMatch.length, 2);
+  });
+
+  it("rethrows a persistent connection failure after all retry attempts", async () => {
+    const connectionError = Object.assign(
+      new Error("Client has encountered a connection error and is not queryable"),
+      { name: "Error" },
+    );
+    const { calls, jobRepository, matchRepository } = createMocks({
+      upsertImpl: async () => {
+        throw connectionError;
+      },
+    });
+    const sleeps = [];
+    const service = createJobMatchPersistenceService({
+      jobRepository,
+      matchRepository,
+      maxUpsertAttempts: 3,
+      upsertRetryDelayMs: 10,
+      sleep: async (delayMs) => {
+        sleeps.push(delayMs);
+      },
+    });
+
+    await assert.rejects(service.saveMatch(JOB_ID, validMatch), connectionError);
+    assert.equal(calls.upsertMatch.length, 3);
+    assert.deepEqual(sleeps, [10, 20]);
   });
 
   it("rejects an empty job ID", async () => {

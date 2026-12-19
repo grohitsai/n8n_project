@@ -1,7 +1,15 @@
 import { JobCollectionError } from "../errors.js";
+import { arbeitnowSource } from "./arbeitnowSource.js";
+import { jobicySource } from "./jobicySource.js";
+import { remoteOkSource } from "./remoteOkSource.js";
 import { remotiveSource } from "./remotiveSource.js";
 
-const registeredSources = new Map([[remotiveSource.name, remotiveSource]]);
+const registeredSources = new Map([
+  [remotiveSource.name, remotiveSource],
+  [jobicySource.name, jobicySource],
+  [remoteOkSource.name, remoteOkSource],
+  [arbeitnowSource.name, arbeitnowSource],
+]);
 
 export function listJobSources() {
   return [...registeredSources.keys()];

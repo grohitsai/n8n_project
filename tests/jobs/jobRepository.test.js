@@ -23,9 +23,10 @@ function makeJob(overrides = {}) {
 function createMockPrisma({
   findFirstResults = [],
   findUniqueResult = null,
+  findManyResult = [],
   createImpl,
 } = {}) {
-  const calls = { findFirst: [], findUnique: [], create: [] };
+  const calls = { findFirst: [], findUnique: [], findMany: [], create: [] };
   let findIndex = 0;
 
   const client = {
@@ -39,6 +40,10 @@ function createMockPrisma({
       async findUnique(args) {
         calls.findUnique.push(args);
         return findUniqueResult;
+      },
+      async findMany(args) {
+        calls.findMany.push(args);
+        return findManyResult;
       },
       async create(args) {
         calls.create.push(args);
@@ -74,6 +79,35 @@ describe("jobRepository", () => {
       calls.create[0].data.publishedAt.toISOString(),
       "2026-12-17T08:53:56.000Z",
     );
+  });
+
+  it("deduplicates new sources using stable source identifiers and external IDs", async () => {
+    const existingJob = {
+      id: "existing-remoteok-1",
+      source: "remoteok",
+      externalId: "1139241",
+      applyUrl: "https://example.com/jobs/shared-1",
+    };
+    const { client, calls } = createMockPrisma({
+      findFirstResults: [existingJob],
+    });
+    const repository = createJobRepository(client);
+
+    const result = await repository.saveJob(
+      makeJob({
+        source: "remoteok",
+        externalId: "1139241",
+        applyUrl: "https://example.com/jobs/shared-1",
+      }),
+    );
+
+    assert.equal(result.status, "duplicate");
+    assert.equal(result.existingJob, existingJob);
+    assert.deepEqual(calls.findFirst[0].where.OR, [
+      { applyUrl: "https://example.com/jobs/shared-1" },
+      { source: "remoteok", externalId: "1139241" },
+    ]);
+    assert.equal(calls.create.length, 0);
   });
 
   it("detects a duplicate by source and externalId without creating", async () => {
@@ -168,6 +202,58 @@ describe("jobRepository", () => {
 
     assert.equal(result, existingJob);
     assert.deepEqual(calls.findUnique, [{ where: { id: "job-1" } }]);
+  });
+
+  it("finds jobs without a match using a bounded relation query", async () => {
+    const unmatchedJobs = [
+      { id: "job-old-1", title: "Backend Engineer" },
+      { id: "job-old-2", title: "Platform Engineer" },
+    ];
+    const { client, calls } = createMockPrisma({
+      findManyResult: unmatchedJobs,
+    });
+    const repository = createJobRepository(client);
+
+    const result = await repository.findJobsWithoutMatch({
+      limit: 5,
+      excludeJobIds: ["job-new-1"],
+    });
+
+    assert.equal(result, unmatchedJobs);
+    assert.deepEqual(calls.findMany, [
+      {
+        where: {
+          match: { is: null },
+          id: { notIn: ["job-new-1"] },
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: 5,
+      },
+    ]);
+  });
+
+  it("queries all unmatched jobs when no limit or exclusions are supplied", async () => {
+    const { client, calls } = createMockPrisma();
+    const repository = createJobRepository(client);
+
+    await repository.findJobsWithoutMatch();
+
+    assert.deepEqual(calls.findMany, [
+      {
+        where: { match: { is: null } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      },
+    ]);
+  });
+
+  it("skips the unmatched-job query when the limit is zero", async () => {
+    const { client, calls } = createMockPrisma();
+    const repository = createJobRepository(client);
+
+    const result = await repository.findJobsWithoutMatch({ limit: 0 });
+
+    assert.deepEqual(result, []);
+    assert.equal(calls.findMany.length, 0);
   });
 
   it("rethrows non-unique database errors", async () => {

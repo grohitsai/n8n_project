@@ -36,6 +36,28 @@ export function createJobRepository(prismaClient = prisma) {
     });
   }
 
+  async function findJobsWithoutMatch({ limit, excludeJobIds = [] } = {}) {
+    if (Number.isInteger(limit) && limit <= 0) {
+      return [];
+    }
+
+    const where = { match: { is: null } };
+    if (Array.isArray(excludeJobIds) && excludeJobIds.length > 0) {
+      where.id = { notIn: excludeJobIds };
+    }
+
+    const query = {
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    };
+
+    if (Number.isInteger(limit)) {
+      query.take = limit;
+    }
+
+    return prismaClient.job.findMany(query);
+  }
+
   async function createJob(job) {
     return prismaClient.job.create({
       data: {
@@ -54,6 +76,7 @@ export function createJobRepository(prismaClient = prisma) {
   return Object.freeze({
     findExistingJob,
     findJobById,
+    findJobsWithoutMatch,
 
     async saveJob(job) {
       const existingJob = await findExistingJob(job);
