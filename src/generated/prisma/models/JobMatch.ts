@@ -38,7 +38,9 @@ export type JobMatchMinAggregateOutputType = {
   id: string | null
   jobId: string | null
   score: number | null
+  recommendation: string | null
   explanation: string | null
+  model: string | null
   matchedAt: Date | null
 }
 
@@ -46,7 +48,9 @@ export type JobMatchMaxAggregateOutputType = {
   id: string | null
   jobId: string | null
   score: number | null
+  recommendation: string | null
   explanation: string | null
+  model: string | null
   matchedAt: Date | null
 }
 
@@ -54,7 +58,11 @@ export type JobMatchCountAggregateOutputType = {
   id: number
   jobId: number
   score: number
+  matchedSkills: number
+  missingSkills: number
+  recommendation: number
   explanation: number
+  model: number
   matchedAt: number
   _all: number
 }
@@ -72,7 +80,9 @@ export type JobMatchMinAggregateInputType = {
   id?: true
   jobId?: true
   score?: true
+  recommendation?: true
   explanation?: true
+  model?: true
   matchedAt?: true
 }
 
@@ -80,7 +90,9 @@ export type JobMatchMaxAggregateInputType = {
   id?: true
   jobId?: true
   score?: true
+  recommendation?: true
   explanation?: true
+  model?: true
   matchedAt?: true
 }
 
@@ -88,7 +100,11 @@ export type JobMatchCountAggregateInputType = {
   id?: true
   jobId?: true
   score?: true
+  matchedSkills?: true
+  missingSkills?: true
+  recommendation?: true
   explanation?: true
+  model?: true
   matchedAt?: true
   _all?: true
 }
@@ -183,7 +199,11 @@ export type JobMatchGroupByOutputType = {
   id: string
   jobId: string
   score: number
+  matchedSkills: string[]
+  missingSkills: string[]
+  recommendation: string
   explanation: string | null
+  model: string | null
   matchedAt: Date
   _count: JobMatchCountAggregateOutputType | null
   _avg: JobMatchAvgAggregateOutputType | null
@@ -214,7 +234,11 @@ export type JobMatchWhereInput = {
   id?: Prisma.StringFilter<"JobMatch"> | string
   jobId?: Prisma.StringFilter<"JobMatch"> | string
   score?: Prisma.IntFilter<"JobMatch"> | number
+  matchedSkills?: Prisma.StringNullableListFilter<"JobMatch">
+  missingSkills?: Prisma.StringNullableListFilter<"JobMatch">
+  recommendation?: Prisma.StringFilter<"JobMatch"> | string
   explanation?: Prisma.StringNullableFilter<"JobMatch"> | string | null
+  model?: Prisma.StringNullableFilter<"JobMatch"> | string | null
   matchedAt?: Prisma.DateTimeFilter<"JobMatch"> | Date | string
   job?: Prisma.XOR<Prisma.JobScalarRelationFilter, Prisma.JobWhereInput>
 }
@@ -223,7 +247,11 @@ export type JobMatchOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   jobId?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  matchedSkills?: Prisma.SortOrder
+  missingSkills?: Prisma.SortOrder
+  recommendation?: Prisma.SortOrder
   explanation?: Prisma.SortOrderInput | Prisma.SortOrder
+  model?: Prisma.SortOrderInput | Prisma.SortOrder
   matchedAt?: Prisma.SortOrder
   job?: Prisma.JobOrderByWithRelationInput
 }
@@ -235,7 +263,11 @@ export type JobMatchWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.JobMatchWhereInput[]
   NOT?: Prisma.JobMatchWhereInput | Prisma.JobMatchWhereInput[]
   score?: Prisma.IntFilter<"JobMatch"> | number
+  matchedSkills?: Prisma.StringNullableListFilter<"JobMatch">
+  missingSkills?: Prisma.StringNullableListFilter<"JobMatch">
+  recommendation?: Prisma.StringFilter<"JobMatch"> | string
   explanation?: Prisma.StringNullableFilter<"JobMatch"> | string | null
+  model?: Prisma.StringNullableFilter<"JobMatch"> | string | null
   matchedAt?: Prisma.DateTimeFilter<"JobMatch"> | Date | string
   job?: Prisma.XOR<Prisma.JobScalarRelationFilter, Prisma.JobWhereInput>
 }, "id" | "jobId">
@@ -244,7 +276,11 @@ export type JobMatchOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   jobId?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  matchedSkills?: Prisma.SortOrder
+  missingSkills?: Prisma.SortOrder
+  recommendation?: Prisma.SortOrder
   explanation?: Prisma.SortOrderInput | Prisma.SortOrder
+  model?: Prisma.SortOrderInput | Prisma.SortOrder
   matchedAt?: Prisma.SortOrder
   _count?: Prisma.JobMatchCountOrderByAggregateInput
   _avg?: Prisma.JobMatchAvgOrderByAggregateInput
@@ -260,14 +296,22 @@ export type JobMatchScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"JobMatch"> | string
   jobId?: Prisma.StringWithAggregatesFilter<"JobMatch"> | string
   score?: Prisma.IntWithAggregatesFilter<"JobMatch"> | number
+  matchedSkills?: Prisma.StringNullableListFilter<"JobMatch">
+  missingSkills?: Prisma.StringNullableListFilter<"JobMatch">
+  recommendation?: Prisma.StringWithAggregatesFilter<"JobMatch"> | string
   explanation?: Prisma.StringNullableWithAggregatesFilter<"JobMatch"> | string | null
+  model?: Prisma.StringNullableWithAggregatesFilter<"JobMatch"> | string | null
   matchedAt?: Prisma.DateTimeWithAggregatesFilter<"JobMatch"> | Date | string
 }
 
 export type JobMatchCreateInput = {
   id?: string
   score: number
+  matchedSkills?: Prisma.JobMatchCreatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchCreatemissingSkillsInput | string[]
+  recommendation?: string
   explanation?: string | null
+  model?: string | null
   matchedAt?: Date | string
   job: Prisma.JobCreateNestedOneWithoutMatchInput
 }
@@ -276,14 +320,22 @@ export type JobMatchUncheckedCreateInput = {
   id?: string
   jobId: string
   score: number
+  matchedSkills?: Prisma.JobMatchCreatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchCreatemissingSkillsInput | string[]
+  recommendation?: string
   explanation?: string | null
+  model?: string | null
   matchedAt?: Date | string
 }
 
 export type JobMatchUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  matchedSkills?: Prisma.JobMatchUpdatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchUpdatemissingSkillsInput | string[]
+  recommendation?: Prisma.StringFieldUpdateOperationsInput | string
   explanation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   matchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   job?: Prisma.JobUpdateOneRequiredWithoutMatchNestedInput
 }
@@ -292,7 +344,11 @@ export type JobMatchUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   jobId?: Prisma.StringFieldUpdateOperationsInput | string
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  matchedSkills?: Prisma.JobMatchUpdatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchUpdatemissingSkillsInput | string[]
+  recommendation?: Prisma.StringFieldUpdateOperationsInput | string
   explanation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   matchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -300,14 +356,22 @@ export type JobMatchCreateManyInput = {
   id?: string
   jobId: string
   score: number
+  matchedSkills?: Prisma.JobMatchCreatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchCreatemissingSkillsInput | string[]
+  recommendation?: string
   explanation?: string | null
+  model?: string | null
   matchedAt?: Date | string
 }
 
 export type JobMatchUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  matchedSkills?: Prisma.JobMatchUpdatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchUpdatemissingSkillsInput | string[]
+  recommendation?: Prisma.StringFieldUpdateOperationsInput | string
   explanation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   matchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -315,7 +379,11 @@ export type JobMatchUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   jobId?: Prisma.StringFieldUpdateOperationsInput | string
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  matchedSkills?: Prisma.JobMatchUpdatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchUpdatemissingSkillsInput | string[]
+  recommendation?: Prisma.StringFieldUpdateOperationsInput | string
   explanation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   matchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -324,11 +392,23 @@ export type JobMatchNullableScalarRelationFilter = {
   isNot?: Prisma.JobMatchWhereInput | null
 }
 
+export type StringNullableListFilter<$PrismaModel = never> = {
+  equals?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  has?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  hasEvery?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  hasSome?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  isEmpty?: boolean
+}
+
 export type JobMatchCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   jobId?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  matchedSkills?: Prisma.SortOrder
+  missingSkills?: Prisma.SortOrder
+  recommendation?: Prisma.SortOrder
   explanation?: Prisma.SortOrder
+  model?: Prisma.SortOrder
   matchedAt?: Prisma.SortOrder
 }
 
@@ -340,7 +420,9 @@ export type JobMatchMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   jobId?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  recommendation?: Prisma.SortOrder
   explanation?: Prisma.SortOrder
+  model?: Prisma.SortOrder
   matchedAt?: Prisma.SortOrder
 }
 
@@ -348,7 +430,9 @@ export type JobMatchMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   jobId?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  recommendation?: Prisma.SortOrder
   explanation?: Prisma.SortOrder
+  model?: Prisma.SortOrder
   matchedAt?: Prisma.SortOrder
 }
 
@@ -388,6 +472,14 @@ export type JobMatchUncheckedUpdateOneWithoutJobNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.JobMatchUpdateToOneWithWhereWithoutJobInput, Prisma.JobMatchUpdateWithoutJobInput>, Prisma.JobMatchUncheckedUpdateWithoutJobInput>
 }
 
+export type JobMatchCreatematchedSkillsInput = {
+  set: string[]
+}
+
+export type JobMatchCreatemissingSkillsInput = {
+  set: string[]
+}
+
 export type IntFieldUpdateOperationsInput = {
   set?: number
   increment?: number
@@ -396,17 +488,35 @@ export type IntFieldUpdateOperationsInput = {
   divide?: number
 }
 
+export type JobMatchUpdatematchedSkillsInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
+export type JobMatchUpdatemissingSkillsInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
 export type JobMatchCreateWithoutJobInput = {
   id?: string
   score: number
+  matchedSkills?: Prisma.JobMatchCreatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchCreatemissingSkillsInput | string[]
+  recommendation?: string
   explanation?: string | null
+  model?: string | null
   matchedAt?: Date | string
 }
 
 export type JobMatchUncheckedCreateWithoutJobInput = {
   id?: string
   score: number
+  matchedSkills?: Prisma.JobMatchCreatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchCreatemissingSkillsInput | string[]
+  recommendation?: string
   explanation?: string | null
+  model?: string | null
   matchedAt?: Date | string
 }
 
@@ -429,14 +539,22 @@ export type JobMatchUpdateToOneWithWhereWithoutJobInput = {
 export type JobMatchUpdateWithoutJobInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  matchedSkills?: Prisma.JobMatchUpdatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchUpdatemissingSkillsInput | string[]
+  recommendation?: Prisma.StringFieldUpdateOperationsInput | string
   explanation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   matchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type JobMatchUncheckedUpdateWithoutJobInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  matchedSkills?: Prisma.JobMatchUpdatematchedSkillsInput | string[]
+  missingSkills?: Prisma.JobMatchUpdatemissingSkillsInput | string[]
+  recommendation?: Prisma.StringFieldUpdateOperationsInput | string
   explanation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   matchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -446,7 +564,11 @@ export type JobMatchSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   id?: boolean
   jobId?: boolean
   score?: boolean
+  matchedSkills?: boolean
+  missingSkills?: boolean
+  recommendation?: boolean
   explanation?: boolean
+  model?: boolean
   matchedAt?: boolean
   job?: boolean | Prisma.JobDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["jobMatch"]>
@@ -455,7 +577,11 @@ export type JobMatchSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   id?: boolean
   jobId?: boolean
   score?: boolean
+  matchedSkills?: boolean
+  missingSkills?: boolean
+  recommendation?: boolean
   explanation?: boolean
+  model?: boolean
   matchedAt?: boolean
   job?: boolean | Prisma.JobDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["jobMatch"]>
@@ -464,7 +590,11 @@ export type JobMatchSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   id?: boolean
   jobId?: boolean
   score?: boolean
+  matchedSkills?: boolean
+  missingSkills?: boolean
+  recommendation?: boolean
   explanation?: boolean
+  model?: boolean
   matchedAt?: boolean
   job?: boolean | Prisma.JobDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["jobMatch"]>
@@ -473,11 +603,15 @@ export type JobMatchSelectScalar = {
   id?: boolean
   jobId?: boolean
   score?: boolean
+  matchedSkills?: boolean
+  missingSkills?: boolean
+  recommendation?: boolean
   explanation?: boolean
+  model?: boolean
   matchedAt?: boolean
 }
 
-export type JobMatchOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "jobId" | "score" | "explanation" | "matchedAt", ExtArgs["result"]["jobMatch"]>
+export type JobMatchOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "jobId" | "score" | "matchedSkills" | "missingSkills" | "recommendation" | "explanation" | "model" | "matchedAt", ExtArgs["result"]["jobMatch"]>
 export type JobMatchInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   job?: boolean | Prisma.JobDefaultArgs<ExtArgs>
 }
@@ -497,7 +631,11 @@ export type $JobMatchPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     id: string
     jobId: string
     score: number
+    matchedSkills: string[]
+    missingSkills: string[]
+    recommendation: string
     explanation: string | null
+    model: string | null
     matchedAt: Date
   }, ExtArgs["result"]["jobMatch"]>
   composites: {}
@@ -926,7 +1064,11 @@ export interface JobMatchFieldRefs {
   readonly id: Prisma.FieldRef<"JobMatch", 'String'>
   readonly jobId: Prisma.FieldRef<"JobMatch", 'String'>
   readonly score: Prisma.FieldRef<"JobMatch", 'Int'>
+  readonly matchedSkills: Prisma.FieldRef<"JobMatch", 'String[]'>
+  readonly missingSkills: Prisma.FieldRef<"JobMatch", 'String[]'>
+  readonly recommendation: Prisma.FieldRef<"JobMatch", 'String'>
   readonly explanation: Prisma.FieldRef<"JobMatch", 'String'>
+  readonly model: Prisma.FieldRef<"JobMatch", 'String'>
   readonly matchedAt: Prisma.FieldRef<"JobMatch", 'DateTime'>
 }
     

@@ -29,11 +29,15 @@ model Job {
 }
 
 model JobMatch {
-  id          String   @id @default(uuid())
-  jobId       String   @unique
-  score       Int
-  explanation String?
-  matchedAt   DateTime @default(now())
+  id             String   @id @default(uuid())
+  jobId          String   @unique
+  score          Int
+  matchedSkills  String[] @default([])
+  missingSkills  String[] @default([])
+  recommendation String   @default("LOW_MATCH")
+  explanation    String?
+  model          String?
+  matchedAt      DateTime @default(now())
 
   job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }

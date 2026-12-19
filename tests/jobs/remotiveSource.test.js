@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { JobCollectionError } from "../../src/jobs/errors.js";
+import {
+  REMOTIVE_API_URL,
+  remotiveSource,
+} from "../../src/jobs/sources/remotiveSource.js";
+
+const rawRemotiveJob = {
+  id: 2091220,
+  url: "https://remotive.com/remote-jobs/example-2091220",
+  title: "Backend Engineer",
+  company_name: "Example Co",
+  candidate_required_location: "Remote",
+  description: "<p>Build reliable APIs.</p>",
+  publication_date: "2026-12-17T08:53:56",
+};
+
+function jsonResponse(body, init = {}) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+}
+
+describe("remotiveSource", () => {
+  it("maps Remotive jobs to the normalized job shape", async () => {
+    const jobs = await remotiveSource.collectJobs({
+      fetchImpl: async (url) => {
+        assert.equal(url, REMOTIVE_API_URL);
+        return jsonResponse({ jobs: [rawRemotiveJob] });
+      },
+    });
+
+    assert.deepEqual(jobs, [
+      {
+        externalId: "2091220",
+        title: "Backend Engineer",
+        company: "Example Co",
+        location: "Remote",
+        description: "<p>Build reliable APIs.</p>",
+        applyUrl: "https://remotive.com/remote-jobs/example-2091220",
+        source: "remotive",
+        publishedAt: "2026-12-17T08:53:56.000Z",
+      },
+    ]);
+  });
+
+  it("throws INVALID_RESPONSE when the jobs array is missing", async () => {
+    await assert.rejects(
+      remotiveSource.collectJobs({
+        fetchImpl: async () => jsonResponse({ "job-count": 0 }),
+      }),
+      (error) => {
+        assert.ok(error instanceof JobCollectionError);
+        assert.equal(error.code, "INVALID_RESPONSE");
+        assert.equal(error.source, "remotive");
+        return true;
+      },
+    );
+  });
+
+  it("throws INVALID_JOB with the failing index for malformed entries", async () => {
+    await assert.rejects(
+      remotiveSource.collectJobs({
+        fetchImpl: async () =>
+          jsonResponse({
+            jobs: [rawRemotiveJob, { id: 2, title: "Missing company" }],
+          }),
+      }),
+      (error) => {
+        assert.ok(error instanceof JobCollectionError);
+        assert.equal(error.code, "INVALID_JOB");
+        assert.match(error.message, /index 1/);
+        assert.match(error.message, /company/);
+        return true;
+      },
+    );
+  });
+
+  it("propagates timeout errors from the HTTP client", async () => {
+    const fetchImpl = (_url, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => {
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+        });
+      });
+
+    await assert.rejects(
+      remotiveSource.collectJobs({ fetchImpl, timeoutMs: 20 }),
+      (error) => {
+        assert.ok(error instanceof JobCollectionError);
+        assert.equal(error.code, "REQUEST_TIMEOUT");
+        assert.equal(error.source, "remotive");
+        return true;
+      },
+    );
+  });
+});

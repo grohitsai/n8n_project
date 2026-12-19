@@ -1,0 +1,9 @@
+{
+  "preferredRoles": ["REPLACE_WITH_PREFERRED_ROLE"],
+  "skills": ["REPLACE_WITH_SKILL"],
+  "experienceLevel": "REPLACE_WITH_EXPERIENCE_LEVEL",
+  "preferredDomains": ["REPLACE_WITH_PREFERRED_DOMAIN"],
+  "preferredLocations": ["REPLACE_WITH_PREFERRED_LOCATION"],
+  "employmentTypes": ["REPLACE_WITH_EMPLOYMENT_TYPE"],
+  "additionalPreferences": "REPLACE_WITH_ADDITIONAL_PREFERENCES_OR_EMPTY_STRING"
+}

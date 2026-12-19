@@ -851,7 +851,11 @@ export const JobMatchScalarFieldEnum = {
   id: 'id',
   jobId: 'jobId',
   score: 'score',
+  matchedSkills: 'matchedSkills',
+  missingSkills: 'missingSkills',
+  recommendation: 'recommendation',
   explanation: 'explanation',
+  model: 'model',
   matchedAt: 'matchedAt'
 } as const
 
