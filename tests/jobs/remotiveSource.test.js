@@ -51,9 +51,90 @@ describe("remotiveSource", () => {
         salaryCurrency: null,
         salaryPeriod: null,
         tags: [],
-        remote: null,
+        remote: true,
       },
     ]);
+  });
+
+  it("preserves job_type, category, tags, and optional experience_level while ignoring free-form salary", async () => {
+    const jobs = await remotiveSource.collectJobs({
+      fetchImpl: async () =>
+        jsonResponse({
+          jobs: [
+            {
+              ...rawRemotiveJob,
+              id: 2091221,
+              job_type: "full_time",
+              category: "Software Development",
+              tags: ["node.js", "PostgreSQL", "Software Development", "  "],
+              salary: "$80,000 - $100,000",
+              experience_level: "entry",
+              candidate_required_location: "USA Only",
+            },
+          ],
+        }),
+    });
+
+    assert.deepEqual(jobs, [
+      {
+        externalId: "2091221",
+        title: "Backend Engineer",
+        company: "Example Co",
+        location: "USA Only",
+        description: "<p>Build reliable APIs.</p>",
+        applyUrl: "https://remotive.com/remote-jobs/example-2091220",
+        source: "remotive",
+        publishedAt: "2026-12-17T08:53:56.000Z",
+        sourceUrl: "https://remotive.com/remote-jobs/example-2091220",
+        employmentTypes: ["full_time"],
+        experienceLevel: "entry",
+        salaryMin: null,
+        salaryMax: null,
+        salaryCurrency: null,
+        salaryPeriod: null,
+        tags: ["Software Development", "node.js", "PostgreSQL"],
+        remote: true,
+      },
+    ]);
+  });
+
+  it("handles null or empty optional Remotive metadata without failing", async () => {
+    const jobs = await remotiveSource.collectJobs({
+      fetchImpl: async () =>
+        jsonResponse({
+          jobs: [
+            {
+              ...rawRemotiveJob,
+              job_type: null,
+              category: "   ",
+              tags: null,
+              salary: "",
+            },
+          ],
+        }),
+    });
+
+    assert.deepEqual(jobs[0].employmentTypes, []);
+    assert.deepEqual(jobs[0].tags, []);
+    assert.equal(jobs[0].experienceLevel, null);
+    assert.equal(jobs[0].remote, true);
+  });
+
+  it("rejects malformed non-string tag entries", async () => {
+    await assert.rejects(
+      remotiveSource.collectJobs({
+        fetchImpl: async () =>
+          jsonResponse({
+            jobs: [{ ...rawRemotiveJob, tags: ["node.js", 123] }],
+          }),
+      }),
+      (error) => {
+        assert.ok(error instanceof JobCollectionError);
+        assert.equal(error.code, "INVALID_JOB");
+        assert.match(error.message, /tags/);
+        return true;
+      },
+    );
   });
 
   it("throws INVALID_RESPONSE when the jobs array is missing", async () => {

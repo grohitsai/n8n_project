@@ -48,7 +48,7 @@ export function createJobRepository(prismaClient = prisma) {
 
     const query = {
       where,
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     };
 
     if (Number.isInteger(limit)) {

@@ -226,7 +226,7 @@ describe("jobRepository", () => {
           match: { is: null },
           id: { notIn: ["job-new-1"] },
         },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 5,
       },
     ]);
@@ -241,7 +241,7 @@ describe("jobRepository", () => {
     assert.deepEqual(calls.findMany, [
       {
         where: { match: { is: null } },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       },
     ]);
   });

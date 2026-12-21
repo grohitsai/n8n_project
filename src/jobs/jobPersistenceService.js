@@ -1,9 +1,11 @@
+import { rankJobsByProfile } from "./jobRelevanceRanker.js";
 import {
   formatValidationIssues,
   normalizedJobSchema,
 } from "./normalizedJob.js";
 
 export const DEFAULT_PROCESSABLE_JOB_LIMIT = 100;
+export const DEFAULT_UNMATCHED_CANDIDATE_POOL_LIMIT = 500;
 
 async function resolveRepository(repository) {
   if (repository) {
@@ -20,12 +22,31 @@ function getInsertedJobIds(insertedJobs) {
     .filter((id) => typeof id === "string" && id.trim() !== "");
 }
 
-function buildProcessableJobs(insertedJobs, previouslyUnmatched, limit) {
+function buildScoringView(persistedJob, normalizedMetadata) {
+  if (!normalizedMetadata) {
+    return persistedJob;
+  }
+
+  return {
+    ...normalizedMetadata,
+    id: persistedJob.id,
+    publishedAt:
+      persistedJob.publishedAt ?? normalizedMetadata.publishedAt ?? null,
+    createdAt: persistedJob.createdAt ?? null,
+  };
+}
+
+function buildProcessableJobs(
+  insertedJobs,
+  previouslyUnmatched,
+  limit,
+  { profile = null, rankJobs = rankJobsByProfile, metadataById = null } = {},
+) {
   if (limit <= 0) {
     return [];
   }
 
-  const processableJobs = [];
+  const uniqueJobs = [];
   const seenIds = new Set();
 
   for (const job of [...insertedJobs, ...previouslyUnmatched]) {
@@ -40,13 +61,30 @@ function buildProcessableJobs(insertedJobs, previouslyUnmatched, limit) {
       seenIds.add(job.id);
     }
 
-    processableJobs.push(job);
-    if (processableJobs.length >= limit) {
-      break;
-    }
+    uniqueJobs.push(job);
   }
 
-  return processableJobs;
+  if (profile && typeof rankJobs === "function" && uniqueJobs.length > 1) {
+    const originalByScoringView = new Map();
+    const scoringViews = uniqueJobs.map((persistedJob) => {
+      const normalizedMetadata =
+        metadataById &&
+        typeof persistedJob.id === "string" &&
+        metadataById.has(persistedJob.id)
+          ? metadataById.get(persistedJob.id)
+          : null;
+      const scoringView = buildScoringView(persistedJob, normalizedMetadata);
+      originalByScoringView.set(scoringView, persistedJob);
+      return scoringView;
+    });
+
+    const rankedViews = rankJobs(scoringViews, profile);
+    return rankedViews
+      .map((view) => originalByScoringView.get(view) ?? view)
+      .slice(0, limit);
+  }
+
+  return uniqueJobs.slice(0, limit);
 }
 
 export async function saveCollectedJobs(
@@ -54,6 +92,9 @@ export async function saveCollectedJobs(
   {
     repository,
     processableJobLimit = DEFAULT_PROCESSABLE_JOB_LIMIT,
+    unmatchedCandidatePoolLimit = DEFAULT_UNMATCHED_CANDIDATE_POOL_LIMIT,
+    profile = null,
+    rankJobs = rankJobsByProfile,
   } = {},
 ) {
   if (!Array.isArray(jobs)) {
@@ -62,8 +103,17 @@ export async function saveCollectedJobs(
   if (!Number.isInteger(processableJobLimit) || processableJobLimit < 0) {
     throw new TypeError("processableJobLimit must be a non-negative integer.");
   }
+  if (
+    !Number.isInteger(unmatchedCandidatePoolLimit) ||
+    unmatchedCandidatePoolLimit < 0
+  ) {
+    throw new TypeError(
+      "unmatchedCandidatePoolLimit must be a non-negative integer.",
+    );
+  }
 
   const jobRepository = await resolveRepository(repository);
+  const insertedMetadataById = new Map();
   const summary = {
     totalCollected: jobs.length,
     inserted: 0,
@@ -96,6 +146,9 @@ export async function saveCollectedJobs(
       if (result?.status === "inserted") {
         summary.inserted += 1;
         summary.insertedJobs.push(result.job);
+        if (typeof result.job?.id === "string" && result.job.id.trim() !== "") {
+          insertedMetadataById.set(result.job.id, job);
+        }
       } else if (result?.status === "duplicate") {
         summary.skippedAsDuplicates += 1;
         summary.duplicates.push({
@@ -128,6 +181,11 @@ export async function saveCollectedJobs(
     processableJobLimit - summary.insertedJobs.length,
     0,
   );
+  const shouldExpandCandidatePool =
+    Boolean(profile) && typeof rankJobs === "function";
+  const queryLimit = shouldExpandCandidatePool
+    ? Math.max(remainingLimit, unmatchedCandidatePoolLimit)
+    : remainingLimit;
 
   if (
     remainingLimit > 0 &&
@@ -135,7 +193,7 @@ export async function saveCollectedJobs(
   ) {
     try {
       const unmatchedJobs = await jobRepository.findJobsWithoutMatch({
-        limit: remainingLimit,
+        limit: queryLimit,
         excludeJobIds: getInsertedJobIds(summary.insertedJobs),
       });
 
@@ -159,6 +217,11 @@ export async function saveCollectedJobs(
     summary.insertedJobs,
     previouslyUnmatched,
     processableJobLimit,
+    {
+      profile,
+      rankJobs,
+      metadataById: insertedMetadataById,
+    },
   );
   summary.totalProcessable = summary.processableJobs.length;
 

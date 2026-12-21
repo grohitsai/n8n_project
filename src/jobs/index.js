@@ -49,8 +49,15 @@ export {
 } from "./jobRepository.js";
 export {
   DEFAULT_PROCESSABLE_JOB_LIMIT,
+  DEFAULT_UNMATCHED_CANDIDATE_POOL_LIMIT,
   saveCollectedJobs,
 } from "./jobPersistenceService.js";
+export {
+  compareJobsByRelevance,
+  getJobTimestamp,
+  rankJobsByProfile,
+  scoreJobRelevance,
+} from "./jobRelevanceRanker.js";
 export {
   createJobIngestionService,
   defaultJobIngestionService,

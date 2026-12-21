@@ -258,7 +258,7 @@ describe("POST /api/jobs/collect", () => {
     });
 
     assert.deepEqual(repository.findCalls, [
-      { limit: 99, excludeJobIds: ["db-job-3"] },
+      { limit: 500, excludeJobIds: ["db-job-3"] },
     ]);
   });
 
@@ -307,8 +307,8 @@ describe("POST /api/jobs/collect", () => {
     });
 
     assert.deepEqual(repository.findCalls, [
-      { limit: 99, excludeJobIds: ["db-job-1"] },
-      { limit: 100, excludeJobIds: [] },
+      { limit: 500, excludeJobIds: ["db-job-1"] },
+      { limit: 500, excludeJobIds: [] },
     ]);
   });
 
@@ -453,6 +453,71 @@ describe("POST /api/jobs/collect", () => {
     });
 
     assert.equal(called, false);
+  });
+
+  it("prioritizes relevant unmatched jobs without adding extra fields to the collect response", async () => {
+    const repository = createStatefulRepository();
+    const relevantOld = {
+      id: "old-relevant",
+      externalId: "old-rel",
+      title: "Junior Node.js Backend Developer",
+      company: "Tech Corp",
+      location: "Hyderabad, India",
+      description: "Build REST APIs with Express.js, PostgreSQL, and n8n.",
+      applyUrl: "https://example.com/jobs/old-rel",
+      source: "arbeitnow",
+      publishedAt: new Date("2026-12-10T08:00:00.000Z"),
+      createdAt: new Date("2026-12-10T09:00:00.000Z"),
+      updatedAt: new Date("2026-12-10T09:00:00.000Z"),
+    };
+    const irrelevantNew = makeNormalizedJob("new-irrel", {
+      title: "Senior Account Executive",
+      location: "USA Only",
+      description: "Enterprise sales role.",
+      publishedAt: "2026-12-20T12:00:00.000Z",
+    });
+    repository.jobs.push(relevantOld);
+    const ingestion = createJobIngestionService({
+      repository,
+      loadProfile: async () => ({
+        ...validProfile,
+        preferredLocations: ["Hyderabad", "Remote"],
+        employmentTypes: ["internship", "full-time"],
+      }),
+      collectJobs: async () => ({
+        jobs: [irrelevantNew],
+        errors: [],
+      }),
+    });
+    const app = createTestApp({ runCollection: () => ingestion.ingest() });
+
+    await withTestServer(app, async (baseUrl) => {
+      const { response, body } = await jsonRequest(
+        baseUrl,
+        "/api/jobs/collect",
+        {
+          method: "POST",
+          authorization: `Bearer ${TEST_API_KEY}`,
+        },
+      );
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(Object.keys(body).sort(), [
+        "collection",
+        "errors",
+        "insertedJobs",
+        "persistence",
+        "processableJobs",
+        "success",
+        "totalProcessable",
+      ]);
+      assert.deepEqual(
+        body.processableJobs.map((job) => job.id),
+        ["old-relevant", "db-job-2"],
+      );
+      assert.equal("score" in body.processableJobs[0], false);
+      assert.equal("signals" in body.processableJobs[0], false);
+    });
   });
 
   it("returns a safe error when collection fails unexpectedly", async () => {

@@ -150,4 +150,93 @@ describe("jobIngestionService", () => {
   it("exposes a default ingestion entry point without opening a connection on import", () => {
     assert.equal(typeof ingestJobs, "function");
   });
+
+  it("ranks collected jobs before persistence using the loaded profile without discarding low-relevance jobs", async () => {
+    const repository = createMockRepository((job) => ({
+      status: "inserted",
+      job: { id: `db-${job.externalId}`, ...job },
+    }));
+    const service = createJobIngestionService({
+      repository,
+      loadProfile: async () => ({
+        preferredRoles: ["Backend Developer", "Node.js Developer"],
+        skills: ["JavaScript", "Node.js", "PostgreSQL"],
+        experienceLevel: "entry",
+        preferredDomains: ["Backend Development"],
+        preferredLocations: ["Hyderabad", "Remote"],
+        employmentTypes: ["internship", "full-time"],
+        additionalPreferences: "Fresher-friendly.",
+      }),
+      collectJobs: async () => ({
+        jobs: [
+          makeJob({
+            externalId: "sales",
+            title: "Senior Account Executive",
+            location: "USA Only",
+            description: "Close enterprise deals.",
+            applyUrl: "https://example.com/jobs/sales",
+            remote: true,
+          }),
+          makeJob({
+            externalId: "backend-intern",
+            title: "Backend Developer Intern",
+            location: "Hyderabad",
+            description: "Node.js and PostgreSQL APIs.",
+            applyUrl: "https://example.com/jobs/backend-intern",
+            employmentTypes: ["internship"],
+            experienceLevel: "entry",
+          }),
+          makeJob({
+            externalId: "sparse",
+            title: "Generalist",
+            location: null,
+            description: null,
+            applyUrl: "https://example.com/jobs/sparse",
+          }),
+        ],
+        errors: [],
+      }),
+    });
+
+    const result = await service.ingest();
+
+    assert.equal(result.collection.collected, 3);
+    assert.equal(result.persistence.inserted, 3);
+    assert.deepEqual(
+      repository.savedJobs.map((job) => job.externalId),
+      ["backend-intern", "sparse", "sales"],
+    );
+  });
+
+  it("falls back gracefully without failing collection when profile loading fails", async () => {
+    const repository = createMockRepository((job) => ({
+      status: "inserted",
+      job: { id: `db-${job.externalId}`, ...job },
+    }));
+    const service = createJobIngestionService({
+      repository,
+      loadProfile: async () => {
+        throw new Error("profile missing");
+      },
+      collectJobs: async () => ({
+        jobs: [
+          makeJob({ externalId: "first" }),
+          makeJob({
+            externalId: "second",
+            applyUrl: "https://example.com/jobs/2",
+          }),
+        ],
+        errors: [],
+      }),
+    });
+
+    const result = await service.ingest();
+
+    assert.equal(result.collection.collected, 2);
+    assert.equal(result.persistence.inserted, 2);
+    assert.deepEqual(
+      repository.savedJobs.map((job) => job.externalId),
+      ["first", "second"],
+    );
+  });
 });

@@ -2,8 +2,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   DEFAULT_PROCESSABLE_JOB_LIMIT,
+  DEFAULT_UNMATCHED_CANDIDATE_POOL_LIMIT,
   saveCollectedJobs,
 } from "../../src/jobs/jobPersistenceService.js";
+
+const testProfile = {
+  preferredRoles: ["Backend Developer", "Node.js Developer"],
+  skills: ["JavaScript", "Node.js", "PostgreSQL", "n8n"],
+  experienceLevel: "entry",
+  preferredDomains: ["Backend Development", "Workflow Automation"],
+  preferredLocations: ["Hyderabad", "Remote"],
+  employmentTypes: ["internship", "full-time"],
+  additionalPreferences: "Fresher-friendly opportunities.",
+};
 
 function makeJob(overrides = {}) {
   return {
@@ -338,5 +349,151 @@ describe("saveCollectedJobs", () => {
     assert.match(summary.failures[0].message, /applyUrl/);
     assert.equal(repository.savedJobs.length, 1);
     assert.equal(repository.savedJobs[0].externalId, "ext-valid");
+  });
+
+  it("prioritizes an older relevant unmatched job over a newer irrelevant inserted job using a bounded pool", async () => {
+    const irrelevantNew = makeJob({
+      externalId: "new-sales",
+      title: "Senior Account Executive",
+      location: "USA Only",
+      description: "Enterprise B2B sales.",
+      applyUrl: "https://example.com/jobs/new-sales",
+      publishedAt: "2026-12-20T10:00:00.000Z",
+    });
+    const persistedIrrelevant = {
+      id: "db-new-sales",
+      externalId: irrelevantNew.externalId,
+      title: irrelevantNew.title,
+      company: irrelevantNew.company,
+      location: irrelevantNew.location,
+      description: irrelevantNew.description,
+      applyUrl: irrelevantNew.applyUrl,
+      source: irrelevantNew.source,
+      publishedAt: new Date(irrelevantNew.publishedAt),
+      createdAt: new Date("2026-12-20T10:05:00.000Z"),
+    };
+    const oldRelevant = {
+      id: "db-old-backend",
+      externalId: "old-backend",
+      title: "Junior Backend Developer Intern",
+      company: "Tech Co",
+      location: "Hyderabad, India",
+      description: "Node.js, PostgreSQL, and n8n workflow automation.",
+      applyUrl: "https://example.com/jobs/old-backend",
+      source: "arbeitnow",
+      publishedAt: new Date("2026-12-10T08:00:00.000Z"),
+      createdAt: new Date("2026-12-10T09:00:00.000Z"),
+    };
+    const repository = createRepositoryWithUnmatched(
+      () => ({ status: "inserted", job: persistedIrrelevant }),
+      [oldRelevant],
+    );
+
+    const summary = await saveCollectedJobs([irrelevantNew], {
+      repository,
+      profile: testProfile,
+    });
+
+    assert.deepEqual(repository.calls, [
+      {
+        limit: DEFAULT_UNMATCHED_CANDIDATE_POOL_LIMIT,
+        excludeJobIds: ["db-new-sales"],
+      },
+    ]);
+    assert.deepEqual(
+      summary.processableJobs.map((job) => job.id),
+      ["db-old-backend", "db-new-sales"],
+    );
+    assert.equal(summary.totalProcessable, 2);
+  });
+
+  it("uses pre-persistence metadata for ranking without leaking extra fields into returned jobs", async () => {
+    const richJob = makeJob({
+      externalId: "rich-1",
+      title: "Software Developer",
+      location: "Remote - Worldwide",
+      description: "Build web services.",
+      applyUrl: "https://example.com/jobs/rich-1",
+      employmentTypes: ["internship"],
+      experienceLevel: "entry",
+      tags: ["node.js", "postgresql", "n8n"],
+      remote: true,
+    });
+    const sparseJob = makeJob({
+      externalId: "sparse-1",
+      title: "Software Developer",
+      location: "Remote - Worldwide",
+      description: "Build web services.",
+      applyUrl: "https://example.com/jobs/sparse-1",
+    });
+    const persistedByExternalId = new Map([
+      [
+        "rich-1",
+        {
+          id: "db-rich",
+          externalId: "rich-1",
+          title: "Software Developer",
+          company: "Example Co",
+          location: "Remote - Worldwide",
+          description: "Build web services.",
+          applyUrl: "https://example.com/jobs/rich-1",
+          source: "remotive",
+          publishedAt: new Date("2026-12-17T08:53:56.000Z"),
+        },
+      ],
+      [
+        "sparse-1",
+        {
+          id: "db-sparse",
+          externalId: "sparse-1",
+          title: "Software Developer",
+          company: "Example Co",
+          location: "Remote - Worldwide",
+          description: "Build web services.",
+          applyUrl: "https://example.com/jobs/sparse-1",
+          source: "remotive",
+          publishedAt: new Date("2026-12-17T08:53:56.000Z"),
+        },
+      ],
+    ]);
+    const repository = createRepositoryWithUnmatched(
+      (job) => ({
+        status: "inserted",
+        job: persistedByExternalId.get(job.externalId),
+      }),
+      [],
+    );
+
+    const summary = await saveCollectedJobs([sparseJob, richJob], {
+      repository,
+      profile: testProfile,
+    });
+
+    assert.deepEqual(
+      summary.processableJobs.map((job) => job.id),
+      ["db-rich", "db-sparse"],
+    );
+    assert.deepEqual(
+      Object.keys(summary.processableJobs[0]).sort(),
+      Object.keys(persistedByExternalId.get("rich-1")).sort(),
+    );
+    assert.equal("score" in summary.processableJobs[0], false);
+    assert.equal("tags" in summary.processableJobs[0], false);
+    assert.equal("employmentTypes" in summary.processableJobs[0], false);
+  });
+
+  it("validates unmatchedCandidatePoolLimit", async () => {
+    const repository = createMockRepository(() => ({
+      status: "inserted",
+      job: { id: "db-1" },
+    }));
+
+    await assert.rejects(
+      saveCollectedJobs([], {
+        repository,
+        unmatchedCandidatePoolLimit: -1,
+      }),
+      TypeError,
+    );
   });
 });

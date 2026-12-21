@@ -12,6 +12,28 @@ export const REMOTIVE_SOURCE_NAME = "remotive";
 // Remotive's public API terms require linking back to the Remotive job URL
 // (used as applyUrl) and crediting Remotive as the source. Requests should
 // stay infrequent (Remotive advises no more than about 4 per day).
+function buildRemotiveTags(rawJob) {
+  const tags = [];
+
+  if (typeof rawJob.category === "string") {
+    const category = rawJob.category.trim();
+    if (category !== "") {
+      tags.push(category);
+    }
+  }
+
+  if (Array.isArray(rawJob.tags)) {
+    tags.push(...rawJob.tags);
+  } else if (typeof rawJob.tags === "string") {
+    const singleTag = rawJob.tags.trim();
+    if (singleTag !== "") {
+      tags.push(singleTag);
+    }
+  }
+
+  return tags;
+}
+
 export function mapRemotiveJob(rawJob) {
   if (!rawJob || typeof rawJob !== "object") {
     return rawJob;
@@ -28,6 +50,10 @@ export function mapRemotiveJob(rawJob) {
     source: REMOTIVE_SOURCE_NAME,
     publishedAt: rawJob.publication_date,
     sourceUrl: rawJob.url,
+    employmentTypes: rawJob.job_type ?? null,
+    experienceLevel: rawJob.experience_level ?? rawJob.experienceLevel ?? null,
+    tags: buildRemotiveTags(rawJob),
+    remote: true,
   };
 }
 
